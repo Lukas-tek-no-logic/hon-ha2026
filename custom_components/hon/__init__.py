@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,8 +46,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry, data={**entry.data, CONF_REFRESH_TOKEN: hon.api.auth.refresh_token}
     )
 
+    async def _async_update_data() -> dict[str, Any]:
+        for appliance in hon.appliances:
+            await appliance.update()
+        return {}
+
     coordinator: DataUpdateCoordinator[dict[str, Any]] = DataUpdateCoordinator(
-        hass, _LOGGER, name=DOMAIN
+        hass, _LOGGER, name=DOMAIN, update_method=_async_update_data,
+        update_interval=timedelta(seconds=60),
     )
     def _mqtt_to_loop(data):
         hass.loop.call_soon_threadsafe(coordinator.async_set_updated_data, data)
