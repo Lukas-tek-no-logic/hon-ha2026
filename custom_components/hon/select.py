@@ -251,14 +251,23 @@ class HonConfigSelectEntity(HonEntity, SelectEntity):
         ]
 
     def _option_to_number(self, option: str, values: list[str]) -> str:
+        def _norm(s) -> str:
+            return " ".join(str(s).replace("\xa0", " ").split()).casefold()
+
+        def _norm2(s) -> str:
+            return "".join(str(s).replace("\xa0", " ").split()).casefold()
+
+        want = _norm(option)
+        want2 = _norm2(option)
         st = pl_state_map(self.entity_description)
         if st:
-            rev = {str(v): str(k) for k, v in st.items()}
-            cand = rev.get(option)
-            if cand is not None:
-                for v in values:
-                    if str(v) == cand:
-                        return v
+            for v in values:
+                if _norm(v) == want or _norm2(v) == want2:
+                    return v
+                if _norm(get_readable_pl(self.entity_description, v)) == want or _norm2(
+                    get_readable_pl(self.entity_description, v)
+                ) == want2:
+                    return v
         if (options := self.entity_description.option_list) is not None:
             return str(
                 next(
@@ -267,6 +276,15 @@ class HonConfigSelectEntity(HonEntity, SelectEntity):
                 )
             )
         return option
+
+    async def async_handle_select_option(self, option: str) -> None:
+        setting = self._device.settings.get(self.entity_description.key)
+        if setting is not None:
+            resolved = self._option_to_number(option, setting.values)
+            if resolved in setting.values:
+                await self.async_select_option(resolved)
+                return
+        await super().async_handle_select_option(option)
 
     async def async_select_option(self, option: str) -> None:
         setting = self._device.settings[self.entity_description.key]
@@ -309,14 +327,23 @@ class HonSelectEntity(HonEntity, SelectEntity):
         ]
 
     def _option_to_number(self, option: str, values: list[str]) -> str:
+        def _norm(s) -> str:
+            return " ".join(str(s).replace("\xa0", " ").split()).casefold()
+
+        def _norm2(s) -> str:
+            return "".join(str(s).replace("\xa0", " ").split()).casefold()
+
+        want = _norm(option)
+        want2 = _norm2(option)
         st = pl_state_map(self.entity_description)
         if st:
-            rev = {str(v): str(k) for k, v in st.items()}
-            cand = rev.get(option)
-            if cand is not None:
-                for v in values:
-                    if str(v) == cand:
-                        return v
+            for v in values:
+                if _norm(v) == want or _norm2(v) == want2:
+                    return v
+                if _norm(get_readable_pl(self.entity_description, v)) == want or _norm2(
+                    get_readable_pl(self.entity_description, v)
+                ) == want2:
+                    return v
         if (options := self.entity_description.option_list) is not None:
             return str(
                 next(
@@ -325,6 +352,15 @@ class HonSelectEntity(HonEntity, SelectEntity):
                 )
             )
         return option
+
+    async def async_handle_select_option(self, option: str) -> None:
+        setting = self._device.settings.get(self.entity_description.key)
+        if setting is not None:
+            resolved = self._option_to_number(option, setting.values)
+            if resolved in setting.values:
+                await self.async_select_option(resolved)
+                return
+        await super().async_handle_select_option(option)
 
     async def async_select_option(self, option: str) -> None:
         setting = self._device.settings[self.entity_description.key]

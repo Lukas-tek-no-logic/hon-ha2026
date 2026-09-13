@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import logging
 from contextlib import suppress
 
@@ -28,20 +31,17 @@ def get_readable(
     return value
 
 
-_PL_CACHE: dict | None = None
+# Load once at module import (executor context) — reading inside the event loop
+# triggers HA blocking-call RuntimeError on some calls (random 500s on select_option).
+try:
+    _PL_CACHE: dict = json.loads(
+        (Path(__file__).parent / "translations" / "pl.json").read_text(encoding="utf-8")
+    )
+except Exception:  # noqa: BLE001
+    _PL_CACHE = {}
 
 
 def _pl_translations() -> dict:
-    global _PL_CACHE
-    if _PL_CACHE is None:
-        import json
-        from pathlib import Path
-        try:
-            _PL_CACHE = json.loads(
-                (Path(__file__).parent / "translations" / "pl.json").read_text(encoding="utf-8")
-            )
-        except Exception:
-            _PL_CACHE = {}
     return _PL_CACHE
 
 
