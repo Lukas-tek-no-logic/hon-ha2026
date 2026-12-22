@@ -8,6 +8,8 @@ from .typedefs import HonEntityDescription, HonOptionEntityDescription, T
 
 _LOGGER = logging.getLogger(__name__)
 
+_TRANSLATIONS_DIR = Path(__file__).parent / "translations"
+
 
 def unique_entities(
     base_entities: tuple[T, ...],
@@ -31,18 +33,47 @@ def get_readable(
     return value
 
 
-# Load once at module import (executor context) — reading inside the event loop
-# triggers HA blocking-call RuntimeError on some calls (random 500s on select_option).
-try:
-    _PL_CACHE: dict = json.loads(
-        (Path(__file__).parent / "translations" / "pl.json").read_text(encoding="utf-8")
-    )
-except Exception:  # noqa: BLE001
-    _PL_CACHE = {}
+def _load_translation_file(lang: str) -> dict:
+    """Load translations JSON for the given Home Assistant language code."""
+    candidates: list[str] = []
+    if lang:
+        norm = lang.replace("_", "-")
+        candidates.append(norm)
+        if "-" in norm:
+            candidates.append(norm.split("-", 1)[0].lower())
+        candidates.append(norm.lower())
+    candidates.append("en")
+
+    for code in candidates:
+        path = _TRANSLATIONS_DIR / f"{code}.json"
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+    return {}
+
+
+# Preload English fallback at module import (executor context) to avoid blocking I/O
+# inside the event loop. async_load_translations() refreshes this for hass.config.language.
+_TRANSLATIONS_CACHE: dict = _load_translation_file("en")
+_LOADED_LANG: str = "en"
+
+
+async def async_load_translations(hass) -> None:
+    """Load translations matching Home Assistant's configured language in an executor."""
+    global _TRANSLATIONS_CACHE, _LOADED_LANG
+    lang = getattr(getattr(hass, "config", None), "language", None) or "en"
+    if lang == _LOADED_LANG and _TRANSLATIONS_CACHE:
+        return
+    data = await hass.async_add_executor_job(_load_translation_file, lang)
+    if data:
+        _TRANSLATIONS_CACHE = data
+        _LOADED_LANG = lang
 
 
 def _pl_translations() -> dict:
-    return _PL_CACHE
+    return _TRANSLATIONS_CACHE
 
 
 def pl_state_map(description) -> dict:
